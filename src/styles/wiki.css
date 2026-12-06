@@ -1,0 +1,59 @@
+/* Wikipedia article rendering inside the reader */
+.wiki-content { font-family: var(--font); font-size: 16px; line-height: 1.65; color: #202122; overflow-wrap: break-word; }
+.wiki-content * { box-sizing: border-box; }
+.wiki-content a { color: #3366cc; text-decoration: none; }
+.wiki-content a:hover { text-decoration: underline; }
+.wiki-content a.new { color: #d73333; }
+.wiki-content p { margin: .5em 0 1em; }
+.wiki-content h2, .wiki-content h3, .wiki-content h4 { font-weight: 600; color: var(--ink); line-height: 1.3; margin: 1.6em 0 .5em; }
+.wiki-content h2 { font-family: var(--serif); font-weight: 400; font-size: 1.6em; border-bottom: 1px solid var(--line); padding-bottom: .2em; }
+.wiki-content h3 { font-size: 1.2em; }
+.wiki-content ul { list-style: disc; padding-left: 1.6em; margin: .4em 0 1em; }
+.wiki-content ol { list-style: decimal; padding-left: 1.8em; margin: .4em 0 1em; }
+.wiki-content li { margin: .2em 0; }
+.wiki-content img { max-width: 100%; height: auto; }
+.wiki-content sup { line-height: 1; font-size: .72em; }
+.wiki-content .mw-editsection, .wiki-content .mw-empty-elt, .wiki-content .navbox, .wiki-content .navbox-styles,
+.wiki-content .vertical-navbox, .wiki-content .metadata.plainlinks.stub, .wiki-content .sistersitebox,
+.wiki-content .noprint, .wiki-content .mw-jump-link, .wiki-content .portalbox, .wiki-content .side-box { display: none !important; }
+.wiki-content .hatnote { font-style: italic; color: var(--ink-2); padding-left: 1.6em; margin-bottom: .8em; font-size: .92em; }
+
+/* Infobox / thumbs float right like on Wikipedia */
+.wiki-content .infobox {
+  float: right; clear: right; width: 300px; max-width: 100%; margin: 0 0 1em 1.4em; font-size: 13px; line-height: 1.45;
+  background: #fafaf8; border: 1px solid var(--line); border-radius: 10px; border-collapse: separate; overflow: hidden; padding: 6px;
+}
+.wiki-content .infobox th, .wiki-content .infobox td { padding: 3px 6px; vertical-align: top; text-align: left; }
+.wiki-content .infobox .infobox-above, .wiki-content .infobox caption { font-size: 1.25em; font-weight: 700; text-align: center; padding: 6px; }
+.wiki-content .infobox .infobox-image { text-align: center; }
+.wiki-content figure, .wiki-content .thumb { margin: .4em 0 1.2em 1.4em; float: right; clear: right; max-width: 320px; }
+.wiki-content figure.mw-halign-left, .wiki-content .tleft { float: left; margin: .4em 1.4em 1.2em 0; }
+.wiki-content figure.mw-halign-center, .wiki-content figure.mw-halign-none { float: none; margin: 1em auto; }
+.wiki-content figure img, .wiki-content .thumb img { border-radius: 8px; }
+.wiki-content figcaption, .wiki-content .thumbcaption { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; padding-top: 4px; }
+.wiki-content .gallery { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+.wiki-content .gallerybox { width: auto !important; }
+
+/* Tables */
+.wiki-content table { border-collapse: collapse; margin: 1em 0; font-size: 14px; max-width: 100%; }
+.wiki-content .wikitable { display: block; overflow-x: auto; }
+.wiki-content .wikitable th, .wiki-content .wikitable td { border: 1px solid var(--line-2); padding: 5px 9px; }
+.wiki-content .wikitable th { background: #f4f3ef; }
+
+/* References, quotes, misc */
+.wiki-content .reflist, .wiki-content .references { font-size: 13px; color: var(--ink-2); }
+.wiki-content .reflist { column-width: 28em; }
+.wiki-content blockquote { border-left: 3px solid var(--line-2); margin: 1em 0; padding: .2em 1em; color: var(--ink-2); }
+.wiki-content pre, .wiki-content code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #f4f3ef; border-radius: 6px; }
+.wiki-content pre { padding: 10px 12px; overflow-x: auto; }
+.wiki-content .toc, .wiki-content #toc { display: none; }
+.wiki-content .ambox, .wiki-content .mbox-small { display: none; }
+.wiki-content .mw-parser-output > :first-child { margin-top: 0; }
+.wiki-content dl dt { font-weight: 600; }
+.wiki-content .mwe-math-fallback-image-inline { vertical-align: middle; }
+.wiki-content::after { content: ""; display: block; clear: both; }
+
+@media (max-width: 820px) {
+  .wiki-content .infobox, .wiki-content figure, .wiki-content .thumb { float: none; margin: 1em auto; width: 100% !important; max-width: 100%; }
+}
+@media (hover: none) { .wiki-content a { -webkit-touch-callout: none; } }
