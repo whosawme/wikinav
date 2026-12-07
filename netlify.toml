@@ -1,0 +1,20 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # onnxruntime-node (pulled in by @huggingface/transformers) tries to download
+  # CUDA binaries on install; that download 404s on Netlify. The browser build never uses them.
+  ONNXRUNTIME_NODE_INSTALL_CUDA = "skip"
+
+# The service worker must never be served stale, or users get stuck on old releases.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
