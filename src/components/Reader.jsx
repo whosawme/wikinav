@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Star, ExternalLink, Rabbit, StickyNote, CornerDownRight, GitBranch, Repeat, ChevronDown, ArrowUp } from 'lucide-react';
+import { Star, ExternalLink, Rabbit, StickyNote, CornerDownRight, GitBranch, Repeat, ChevronDown, ArrowUp, Flame } from 'lucide-react';
 import { titleFromHref, titleKey, wikiUrl, prefetchArticle } from '../lib/wiki';
 import LinkPreview from './LinkPreview';
+import { heatEnabled, fetchHeat, recordHop } from '../lib/heat';
 
 const relTime = (ts) => {
   if (!ts) return '';
@@ -44,6 +45,39 @@ export default function Reader({
 
   const parent = node?.parentId ? trail.nodes[node.parentId] : null;
   const html = useMemo(() => article?.html || '', [article]);
+  const pageTitle = article?.title || node?.title;
+
+  // ---- visitor heat: how often everyone follows each link on this page ----
+  const [heatOn, setHeatOn] = useState(() => { try { return localStorage.getItem('wikinav.heat') === '1'; } catch { return false; } });
+  const [heatAvail, setHeatAvail] = useState(false);
+  const [heat, setHeat] = useState(null);
+  useEffect(() => { heatEnabled().then(setHeatAvail); }, []);
+  useEffect(() => { try { localStorage.setItem('wikinav.heat', heatOn ? '1' : '0'); } catch { /* private mode */ } }, [heatOn]);
+  useEffect(() => {
+    setHeat(null);
+    if (!heatOn || !heatAvail || !pageTitle) return;
+    let live = true;
+    fetchHeat(pageTitle).then((h) => { if (live) setHeat(h); });
+    return () => { live = false; };
+  }, [heatOn, heatAvail, pageTitle]);
+  const heatTotal = useMemo(() => (heat ? Object.values(heat).reduce((a, b) => a + b, 0) : 0), [heat]);
+  useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    const max = heat ? Math.max(0, ...Object.values(heat)) : 0;
+    root.classList.toggle('wn-heat-on', !!heat);
+    root.querySelectorAll('a[data-wn-title]').forEach((a) => {
+      const n = heat && heat[titleKey(a.dataset.wnTitle)];
+      if (n) {
+        a.style.setProperty('--h', (Math.log(n + 1) / Math.log(max + 1)).toFixed(3));
+        a.dataset.wnHeat = n;
+      } else {
+        a.style.removeProperty('--h');
+        delete a.dataset.wnHeat;
+      }
+    });
+  }, [heat, html]);
+  const follow = (title, via) => { recordHop(pageTitle, title); onNavigate(title, via); };
 
   // ---- annotate links with their relationship to the trail ----
   const annotate = useCallback(() => {
@@ -178,7 +212,7 @@ export default function Reader({
     clearTimeout(hoverTimer.current);
     setPreview(null);
     if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) onStash(title, viaFor(a));
-    else onNavigate(title, viaFor(a));
+    else follow(title, viaFor(a));
   };
 
   const handleAux = (e) => {
@@ -352,6 +386,16 @@ export default function Reader({
               <a className="wn-iconbtn" href={wikiUrl(node.title)} target="_blank" rel="noopener noreferrer" title="Open on Wikipedia">
                 <ExternalLink size={14} /> Wikipedia
               </a>
+              {heatAvail && (
+                <button
+                  className={`wn-iconbtn ${heatOn ? 'is-heat' : ''}`}
+                  onClick={() => setHeatOn(v => !v)}
+                  aria-pressed={heatOn}
+                  title="Heatmap: shade links by how often visitors followed them"
+                >
+                  <Flame size={14} /> {heatOn ? (heat ? (heatTotal ? `${heatTotal.toLocaleString()} hops` : 'No hops yet') : 'Heat…') : 'Heat'}
+                </button>
+              )}
               <span className="wn-spacer" />
               <span className="wn-iconbtn" style={{ cursor: 'default' }} title="Branches leaving this page">
                 <GitBranch size={14} /> {childCount - openKids} taken{openKids ? ` · ${openKids} open` : ''}
@@ -430,7 +474,7 @@ export default function Reader({
           trail={trail}
           onEnter={() => clearTimeout(hideTimer.current)}
           onLeave={() => { hideTimer.current = setTimeout(() => setPreview(null), 150); }}
-          onGo={() => { setPreview(null); onNavigate(preview.title, preview.via); }}
+          onGo={() => { setPreview(null); follow(preview.title, preview.via); }}
           onStash={() => { setPreview(null); onStash(preview.title, preview.via); }}
           onJump={(id) => { setPreview(null); onActivate(id); }}
         />
