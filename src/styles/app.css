@@ -173,10 +173,13 @@ kbd {
 
 /* Outline */
 .wn-outline { flex: 1; overflow: auto; padding: 8px 4px 40px; font-size: 13px; }
-.wn-orow { display: flex; align-items: center; gap: 4px; height: 28px; padding-right: 8px; border-radius: 6px; cursor: pointer; position: relative; color: var(--ink-2); }
+.wn-orow { display: flex; align-items: center; gap: 6px; height: 36px; padding-right: 8px; border-radius: 6px; cursor: pointer; position: relative; color: var(--ink-2); }
 .wn-orow:hover { background: #fff; }
 .wn-orow .twisty { width: 16px; flex: none; display: inline-flex; justify-content: center; color: var(--ink-3); }
-.wn-orow .dot { width: 8px; height: 8px; border-radius: 50%; background: #c9c5bb; flex: none; }
+.wn-orow .dot { width: 8px; height: 8px; border-radius: 50%; background: #c9c5bb; flex: none; margin: 0 9px; }
+.wn-orow .thumb { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; background: #fff; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px var(--line-2); }
+.wn-orow.is-spine .thumb { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--accent); }
+.wn-orow.is-active .thumb { box-shadow: 0 0 0 2px #fff; }
 .wn-orow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wn-orow .n { font-size: 11px; color: var(--ink-3); }
 .wn-orow.is-spine { color: var(--ink); }
@@ -191,7 +194,8 @@ kbd {
 
 /* ---------------- Reader ---------------- */
 .wn-reader-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: auto; position: relative; }
-.wn-article { max-width: 860px; margin: 0 auto; padding: 24px 40px 120px; }
+.wn-article { max-width: 1240px; margin: 0 auto; padding: 24px clamp(24px, 3vw, 56px) 120px; }
+.wn-article .wiki-content > p, .wn-article .wiki-content > ul, .wn-article .wiki-content > ol, .wn-article .wiki-content > dl, .wn-article .wiki-content > blockquote { max-width: none; }
 .wn-arthead { margin-bottom: 18px; }
 .wn-arthead .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); margin-bottom: 6px; }
 .wn-arthead .kicker button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font-weight: 600; }

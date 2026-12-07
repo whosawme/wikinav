@@ -61,7 +61,9 @@ export default function Outline({ trail, spine, onActivate, onMenu, isFuture, ho
             <span className="twisty" onClick={(e) => { if (n.children.length) { e.stopPropagation(); toggle(n.id); } }}>
               {n.children.length ? (collapsed.has(n.id) ? <ChevronRight size={13} /> : <ChevronDown size={13} />) : null}
             </span>
-            <span className="dot" />
+            {n.thumbnail && n.status !== 'open'
+              ? <img className="thumb" src={n.thumbnail} alt="" loading="lazy" />
+              : <span className="dot" />}
             <span className="t">{n.title}</span>
             {n.starred && <Star size={11} fill="currentColor" style={{ color: active ? '#fff' : 'var(--star)' }} />}
             {hidden > 0 && <span className="n">+{hidden}</span>}

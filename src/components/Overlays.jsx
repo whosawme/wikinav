@@ -99,7 +99,7 @@ export function Landing({ onSearch, onSeed, onRandom, recents, onOpenTrail }) {
     <div className="wn-landing">
       <div className="wn-landing-inner">
         <img className="wn-logo" src="/pwa-192x192.png" alt="" width="72" height="72" style={{ marginBottom: 12 }} />
-        <h1>Go down the rabbit hole.<br />Never lose the thread.</h1>
+        <h1>Down the rabbit hole,<br />the path aint linear</h1>
         <p className="sub">
           WikiNav turns your Wikipedia wandering into a living map. Every click grows a branch, every detour stays traceable,
           and you always know where you are, how you got here, and what you left open.

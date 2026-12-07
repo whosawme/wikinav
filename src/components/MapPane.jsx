@@ -1,27 +1,61 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import * as d3 from 'd3';
-import { Maximize, LocateFixed, Play, Pause, History, Network, ListTree, X } from 'lucide-react';
+import { Maximize, LocateFixed, Play, Pause, History, Network, ListTree, X, AlignLeft } from 'lucide-react';
 import { lineage } from '../lib/trail';
 import { relTime } from './Reader';
 import Outline from './Outline';
 
-const NW = 156;
-const NH = 38;
-const LEVEL = 78;
+const NW = 172;
+const NH = 46;
+const LEVEL = 86;
+const TH = 34; // thumbnail diameter
+const GAP = 18;
+const LEAN_KEY = 'wikinav.mapLean';
 
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
-/** Tidy top-down layout of the visit tree (multiple roots share one virtual root). */
-function useLayout(trail) {
+/**
+ * Layout of the visit tree (multiple roots share one virtual root).
+ * Centered: classic tidy tree. Lean: the current lineage runs straight down the
+ * left edge and every side branch packs to its right, so long trails stay in view.
+ */
+function useLayout(trail, lean, spine) {
   return useMemo(() => {
-    const build = (id) => ({ id, children: (trail.nodes[id]?.children || []).filter(c => trail.nodes[c]).map(build) });
-    const data = { id: '__root', children: trail.roots.filter(r => trail.nodes[r]).map(build) };
-    const h = d3.hierarchy(data);
-    d3.tree().nodeSize([NW + 18, LEVEL]).separation((a, b) => (a.parent === b.parent ? 1 : 1.2))(h);
+    const kids = (id) => (trail.nodes[id]?.children || []).filter(c => trail.nodes[c]);
+    const roots = trail.roots.filter(r => trail.nodes[r]);
     const pos = {};
-    h.descendants().forEach(d => { if (d.depth > 0) pos[d.data.id] = { x: d.x, y: (d.depth - 1) * LEVEL }; });
+    if (!lean) {
+      const build = (id) => ({ id, children: kids(id).map(build) });
+      const h = d3.hierarchy({ id: '__root', children: roots.map(build) });
+      d3.tree().nodeSize([NW + GAP, LEVEL]).separation((a, b) => (a.parent === b.parent ? 1 : 1.2))(h);
+      h.descendants().forEach(d => { if (d.depth > 0) pos[d.data.id] = { x: d.x, y: (d.depth - 1) * LEVEL }; });
+      return pos;
+    }
+    const U = NW + GAP;
+    const spineFirst = (ids) => [...ids].sort((a, b) => (spine.has(b) ? 1 : 0) - (spine.has(a) ? 1 : 0));
+    // Returns { ids: [[id, relX, depth]], right: [maxX per level] } with the node at x=0.
+    const place = (id) => {
+      const items = [[id, 0, 0]];
+      const right = [0];
+      spineFirst(kids(id)).forEach((c, i) => {
+        const sub = place(c);
+        let off = 0;
+        if (i > 0) sub.right.forEach((_, lv) => { const r = right[lv + 1]; if (r != null) off = Math.max(off, r + U - sub.left[lv]); });
+        sub.ids.forEach(([cid, x, d]) => items.push([cid, x + off, d + 1]));
+        sub.right.forEach((r, lv) => { right[lv + 1] = Math.max(right[lv + 1] ?? -Infinity, r + off); });
+      });
+      const left = [];
+      items.forEach(([, x, d]) => { left[d] = Math.min(left[d] ?? Infinity, x); });
+      return { ids: items, right, left };
+    };
+    let x0 = 0;
+    spineFirst(roots).forEach((r) => {
+      const t = place(r);
+      t.ids.forEach(([id, x, d]) => { pos[id] = { x: x + x0, y: d * LEVEL }; });
+      x0 += Math.max(...t.right) + U * 1.2;
+    });
     return pos;
-  }, [trail.nodes, trail.roots]);
+  }, [trail.nodes, trail.roots, lean, spine]);
 }
 
 export default function MapPane({ trail, view, setView, onActivate, onMenu, scrub, setScrub, onClose, isMobile, hoverId }) {
@@ -32,7 +66,8 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
   const [tip, setTip] = useState(null);
   const [follow, setFollow] = useState(true);
   const userMovedAt = useRef(0);
-  const pos = useLayout(trail);
+  const [lean, setLean] = useState(() => { try { return localStorage.getItem(LEAN_KEY) !== '0'; } catch { return true; } });
+  const toggleLean = () => setLean((v) => { try { localStorage.setItem(LEAN_KEY, v ? '0' : '1'); } catch {} return !v; });
 
   // time-scrub filtering
   const firstSeen = useMemo(() => {
@@ -50,6 +85,10 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
 
   const focusId = scrubbing ? cutoff.id : trail.activeId;
   const spine = useMemo(() => new Set(focusId ? lineage(trail, focusId).map(n => n.id) : []), [trail, focusId]);
+  // In lean mode the layout follows the live page, not the scrubbed moment, so replay doesn't reshuffle the tree.
+  const liveSpineKey = useMemo(() => (trail.activeId ? lineage(trail, trail.activeId).map(n => n.id).join('|') : ''), [trail, trail.activeId]);
+  const liveSpine = useMemo(() => new Set(liveSpineKey ? liveSpineKey.split('|') : []), [liveSpineKey]);
+  const pos = useLayout(trail, lean, liveSpine);
 
   const recency = useMemo(() => {
     const visited = Object.values(trail.nodes).filter(n => n.lastVisit).sort((a, b) => a.lastVisit - b.lastVisit);
@@ -83,10 +122,11 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
     if (!b || !svg || !zoomRef.current) return;
     const { width, height } = svg.getBoundingClientRect();
     const k = Math.min(1.2, Math.max(0.15, Math.min(width / (b.x1 - b.x0), height / (b.y1 - b.y0))));
-    const t = d3.zoomIdentity.translate(width / 2 - k * (b.x0 + b.x1) / 2, height / 2 - k * (b.y0 + b.y1) / 2).scale(k);
+    const tx = lean ? 4 - k * b.x0 : width / 2 - k * (b.x0 + b.x1) / 2;
+    const t = d3.zoomIdentity.translate(tx, height / 2 - k * (b.y0 + b.y1) / 2).scale(k);
     const sel = d3.select(svg);
     (animate ? sel.transition().duration(450) : sel).call(zoomRef.current.transform, t);
-  }, [bounds]);
+  }, [bounds, lean]);
 
   const centerOn = useCallback((id, animate = true) => {
     const p = pos[id];
@@ -94,10 +134,11 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
     if (!p || !svg || !zoomRef.current) return;
     const { width, height } = svg.getBoundingClientRect();
     const k = Math.max(tf.k, 0.55);
-    const t = d3.zoomIdentity.translate(width / 2 - k * p.x, height * 0.42 - k * p.y).scale(k);
+    const ax = lean ? Math.min(width / 2, 24 + k * NW / 2) : width / 2;
+    const t = d3.zoomIdentity.translate(ax - k * p.x, height * 0.42 - k * p.y).scale(k);
     const sel = d3.select(svg);
     (animate ? sel.transition().duration(500).ease(d3.easeCubicOut) : sel).call(zoomRef.current.transform, t);
-  }, [pos, tf.k]);
+  }, [pos, tf.k, lean]);
 
   // Expose fit to keyboard shortcut via a custom event
   useEffect(() => {
@@ -184,6 +225,11 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
         </div>
         <span className="wn-spacer" />
         {view === 'map' && (
+          <button className={`wn-iconbtn ${lean ? 'is-on' : ''}`} onClick={toggleLean} title={lean ? 'Lean: your current path runs down the left. Click to center the tree.' : 'Lean the tree left so your current path stays in one column'}>
+            <AlignLeft size={14} /> <span className="wn-hide-sm">Lean</span>
+          </button>
+        )}
+        {view === 'map' && (
           <button className={`wn-iconbtn ${follow ? 'is-on' : ''}`} onClick={() => setFollow(f => !f)} title="Keep the current page centered">
             <LocateFixed size={14} /> <span className="wn-hide-sm">Follow</span>
           </button>
@@ -201,7 +247,7 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
                 <marker id="wn-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M0,0 L10,5 L0,10 z" fill="#c026d3" />
                 </marker>
-                <clipPath id="wn-thumb"><circle r="12" /></clipPath>
+                <clipPath id="wn-thumb"><circle r={TH / 2} /></clipPath>
               </defs>
               <g transform={tf.toString()}>
                 {nodes.map(n => {
@@ -231,8 +277,8 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
                   const rec = recency.get(n.id);
                   const opacity = onSpine || active || n.status === 'open' || rec == null ? 1 : 0.62 + rec * 0.38;
                   const hasThumb = !!n.thumbnail && n.status !== 'open';
-                  const tx = hasThumb ? -NW / 2 + 36 : -NW / 2 + 12;
-                  const maxChars = hasThumb ? 17 : 20;
+                  const tx = hasThumb ? -NW / 2 + TH + 12 : -NW / 2 + 14;
+                  const maxChars = hasThumb ? 17 : 21;
                   const depth = onSpine ? lineage(trail, n.id).length : 0;
                   const sub = n.status === 'open' ? 'open branch'
                     : `${n.visits > 1 ? `${n.visits}× · ` : ''}${relTime(n.lastVisit)}${n.starred ? ' · ★' : ''}`;
@@ -250,17 +296,17 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
                       {active && !scrubbing && <rect className="halo" x={-NW / 2} y={-NH / 2} width={NW} height={NH} rx={NH / 2} />}
                       <rect className="pill" x={-NW / 2} y={-NH / 2} width={NW} height={NH} rx={NH / 2} />
                       {hasThumb && (
-                        <g transform={`translate(${-NW / 2 + 19},0)`}>
-                          <circle r="13" fill="#fff" />
-                          <image href={n.thumbnail} x="-12" y="-12" width="24" height="24" clipPath="url(#wn-thumb)" preserveAspectRatio="xMidYMid slice" />
+                        <g transform={`translate(${-NW / 2 + 6 + TH / 2},0)`}>
+                          <circle r={TH / 2 + 1.5} fill="#fff" />
+                          <image href={n.thumbnail} x={-TH / 2} y={-TH / 2} width={TH} height={TH} clipPath="url(#wn-thumb)" preserveAspectRatio="xMidYMid slice" />
                         </g>
                       )}
-                      <text className="label" x={tx} y={-2}>{n.status === 'open' ? '+ ' : ''}{clip(n.title, maxChars)}</text>
-                      <text className="sub" x={tx} y={11}>{sub}</text>
+                      <text className="label" x={tx} y={-1}>{n.status === 'open' ? '+ ' : ''}{clip(n.title, maxChars)}</text>
+                      <text className="sub" x={tx} y={13}>{sub}</text>
                       {n.status === 'visited' && (
                         <>
-                          <rect className="readbar-bg" x={-NW / 2 + 16} y={NH / 2 - 4} width={NW - 32} height={2} rx={1} />
-                          <rect className="readbar" x={-NW / 2 + 16} y={NH / 2 - 4} width={(NW - 32) * Math.min(1, n.read || 0)} height={2} rx={1} />
+                          <rect className="readbar-bg" x={tx} y={NH / 2 - 7} width={NW / 2 - 22 - tx} height={2} rx={1} />
+                          <rect className="readbar" x={tx} y={NH / 2 - 7} width={(NW / 2 - 22 - tx) * Math.min(1, n.read || 0)} height={2} rx={1} />
                         </>
                       )}
                       {onSpine && !active && (
