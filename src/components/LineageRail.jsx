@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronRight, GitFork, MoreHorizontal } from 'lucide-react';
 import { lineage } from '../lib/trail';
 
@@ -94,7 +95,7 @@ export default function LineageRail({ trail, onActivate }) {
         </div>
       )}
 
-      {menu && (
+      {menu && createPortal(
         <div className="wn-menu" style={{ left: Math.min(menu.x, window.innerWidth - 260), top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
           <div className="head">Branches from {trail.nodes[menu.id]?.title}</div>
           {trail.nodes[menu.id]?.children.map((c) => {
@@ -108,7 +109,8 @@ export default function LineageRail({ trail, onActivate }) {
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

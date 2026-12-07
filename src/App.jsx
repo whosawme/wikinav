@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Search, Map as MapIcon, HelpCircle, Share2, ChevronDown, Plus, Trash2, Pencil, Link2,
-  FileText, Download, Upload, GitBranch, X, Lightbulb, CornerLeftUp, Star, Scissors, Sprout, ExternalLink, BookOpen, Layers, Shuffle, Play, Maximize, ListTree,
+  FileText, Download, Upload, GitBranch, GitFork, X, Lightbulb, CornerLeftUp, Star, Scissors, Sprout, ExternalLink, BookOpen, Layers, Shuffle, Play, Maximize, ListTree,
 } from 'lucide-react';
 import {
   trailReducer, emptyTrail, loadTrail, saveTrail, listTrails, deleteTrail, currentTrailId, titleIndex, lineage,
-  stats, nextOpenBranch, siblingsOf, descendants, findByTitle, uid, encodeShare, decodeShare, toMarkdown,
+  stats, nextOpenBranch, siblingsOf, descendants, findByTitle, uid, decodeShare, toMarkdown, shortShareUrl, loadShortShare,
 } from './lib/trail';
 import { fetchArticle, fetchSummary, randomTitle, wikiUrl, prefetchArticle, peekSummary } from './lib/wiki';
 import { loadPageData, parseSeeAlsoLinks } from './services/wikipediaApi';
@@ -89,13 +89,14 @@ export default function App() {
   // ---------- shared links (?z= new, ?t= legacy) ----------
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!params.get('z') && !params.get('j') && !params.get('t')) return;
-    decodeShare(params).then((t) => {
+    const short = window.location.pathname.match(/^\/t\/([a-z0-9]{6,16})\/?$/);
+    if (!short && !params.get('z') && !params.get('j') && !params.get('t')) return;
+    (short ? loadShortShare(short[1]) : decodeShare(params)).then((t) => {
       if (!t) return;
       dispatch({ type: 'LOAD', trail: t });
-      setToast({ text: `Opened shared trail “${t.name}” (${Object.keys(t.nodes).length} pages). It’s saved as your own copy.` });
+      setToast({ text: `Opened shared trail “${t.name || t.nodes[t.roots[0]]?.title}” (${Object.keys(t.nodes).length} pages). It’s saved as your own copy.` });
     }).catch(() => setToast({ text: 'That share link could not be read.' }))
-      .finally(() => window.history.replaceState(null, '', window.location.pathname));
+      .finally(() => window.history.replaceState(null, '', '/'));
   }, []);
 
   // ---------- article loading follows the active node ----------
@@ -221,8 +222,7 @@ export default function App() {
   }, []);
 
   const share = useCallback(async () => {
-    const q = await encodeShare(trailRef.current);
-    const url = `${window.location.origin}${window.location.pathname}?${q}`;
+    const url = await shortShareUrl(trailRef.current, window.location.origin);
     try { await navigator.clipboard.writeText(url); setToast({ text: 'Share link copied. Anyone opening it gets their own copy of this trail.' }); }
     catch { window.prompt('Copy this link', url); }
   }, []);
@@ -320,7 +320,8 @@ export default function App() {
   const openQueue = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     setToast(null);
-    setMenu({ type: 'queue', x: r.left + r.width / 2 - 170, y: r.top });
+    const fromTop = r.top < window.innerHeight / 2;
+    setMenu({ type: 'queue', x: r.left + r.width / 2 - 170, y: fromTop ? r.bottom + 6 : r.top, up: !fromTop });
   };
 
   useEffect(() => {
@@ -382,6 +383,11 @@ export default function App() {
             <button className="wn-iconbtn wn-hide-sm" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ type: 'trails', x: r.left, y: r.bottom + 6 }); }} title="Switch, rename or start trails" style={{ maxWidth: 220 }}>
               <Layers size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{trail.name}</span> <ChevronDown size={13} />
             </button>
+            <button className="wn-count" onClick={(e) => openQueue(e)} title={`${st.pages} pages read · ${st.forks} forks · ${st.open} open branches. Click to see open branches.`}>
+              <span><BookOpen size={13} /> <b>{st.pages}</b><span className="wn-hide-sm"> pages</span></span>
+              <span><GitFork size={13} /> <b>{st.forks}</b><span className="wn-hide-sm"> forks</span></span>
+              {st.open > 0 && <span className="open wn-hide-sm"><GitBranch size={13} /> <b>{st.open}</b><span className="wn-hide-sm"> open</span></span>}
+            </button>
             <button className="wn-iconbtn" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ type: 'share', x: r.right - 240, y: r.bottom + 6 }); }} title="Share & export"><Share2 size={16} /></button>
             <button className={`wn-iconbtn wn-hide-sm ${mapOpen ? 'is-on' : ''}`} onClick={() => setMapOpen((v) => !v)} title="Map (M)"><MapIcon size={16} /></button>
           </>
@@ -440,14 +446,6 @@ export default function App() {
                   onHoverNode={setHoverId}
                 />
               )}
-              <div className="wn-hud" role="status" aria-label="Trail compass">
-                <span className="stat" title="Pages read in this trail"><BookOpen size={12} /> <b>{st.pages}</b> pages</span>
-                <span className="stat hide-xs" title="How deep you are / deepest point">depth <b>{Math.max(0, depthNow - 1)}</b>/{st.maxDepth}</span>
-                {st.revisits > 0 && <span className="stat hide-xs" title="Times you looped back to a known page">loops <b>{st.revisits}</b></span>}
-                <button className="stat open" onClick={(e) => openQueue(e)} title="See your open branches"><GitBranch size={12} /> <b>{st.open}</b> open</button>
-                {active?.parentId && <button onClick={() => activate(active.parentId)} title="Up the lineage (U)"><CornerLeftUp size={13} /> <span className="wn-hide-sm">Up</span></button>}
-                {st.open > 0 && <button className="go-open" onClick={goNextOpen} title="Nearest open branch (N)">Next open <kbd>N</kbd></button>}
-              </div>
             </section>
           </>
         )}
@@ -487,10 +485,10 @@ export default function App() {
       )}
 
       {menu?.type === 'queue' && (
-        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={340} up>
+        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={340} up={menu.up}>
           <div className="wn-queue-head">
             <span style={{ whiteSpace: 'nowrap' }}>Open branches ({queue.length})</span>
-            {queue.length > 0 && <button className="wn-btn primary" onClick={goNextOpen}>Take nearest <kbd>N</kbd></button>}
+            {queue.length > 0 && <button className="wn-btn primary" onClick={goNextOpen}>Take nearest <kbd className="wn-hide-sm">N</kbd></button>}
           </div>
           {queue.length === 0 && <div className="wn-queue-empty">Nothing waiting. Shift‑click (or long‑press) a link to save it here without leaving the page.</div>}
           {queue.map(({ n, parent, dist }) => (

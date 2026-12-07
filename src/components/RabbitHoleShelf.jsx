@@ -28,6 +28,9 @@ const RabbitHoleShelf = ({
   const [selectedNode, setSelectedNode] = useState(null);
   const [error, setError] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
+  // Phones: start with the sheet collapsed, open it when there are results to read
+  useEffect(() => { if (isMobile) setSidebarOpen(false); }, [isMobile]);
+  useEffect(() => { if (isMobile && analysisResults) setSidebarOpen(true); }, [isMobile, analysisResults]);
 
   // Topic extraction settings
   const [topicMethod, setTopicMethod] = useState('tfidf'); // 'tfidf' | 'transformer'
@@ -447,7 +450,7 @@ const RabbitHoleShelf = ({
 
   return (
     <div
-      className={`fixed inset-y-0 right-0 w-full md:w-3/4 lg:w-2/3 transform transition-transform duration-300 ease-in-out z-50 ${
+      className={`wn-shelf fixed inset-y-0 right-0 w-full md:w-3/4 lg:w-2/3 transform transition-transform duration-300 ease-in-out z-50 ${
         isOpen ? 'translate-x-0' : 'translate-x-full'
       }`}
       style={{ backgroundColor: '#1a1a2e' }}
@@ -458,7 +461,7 @@ const RabbitHoleShelf = ({
           <Rabbit className="text-purple-400" size={28} />
           <h2 className="text-xl font-bold text-white">The Rabbit Hole</h2>
           {currentPage && (
-            <span className="text-gray-400 text-sm ml-2">
+            <span className="text-gray-400 text-sm ml-2" style={{ display: isMobile ? 'none' : undefined }}>
               Starting from: {currentPage.title}
             </span>
           )}
@@ -473,31 +476,27 @@ const RabbitHoleShelf = ({
       </div>
 
       {/* Main content area */}
-      <div className="flex h-[calc(100%-64px)] relative">
-        {/* Sidebar toggle button on mobile */}
-        {isMobile && (
-          <button
-            onClick={() => setSidebarOpen(prev => !prev)}
-            className="absolute top-2 left-2 z-10 p-2 rounded-lg bg-purple-900/80 text-purple-300 border border-purple-700"
-            style={{ display: sidebarOpen ? 'none' : 'flex' }}
-          >
-            <ChevronRight size={18} />
-          </button>
-        )}
+      {/* On phones the graph fills the screen and the controls sit in a bottom sheet */}
+      <div className="flex relative" style={{ height: 'calc(100% - 64px)', flexDirection: isMobile ? 'column-reverse' : 'row' }}>
 
         {/* Left sidebar - Analysis controls */}
         <div
-          className={`${isMobile ? 'absolute inset-y-0 left-0 z-10' : ''} ${isMobile ? (sidebarOpen ? 'w-72' : 'w-0 overflow-hidden') : 'w-80'} border-r border-gray-700 flex flex-col transition-all duration-300`}
-          style={{ backgroundColor: '#16213e' }}
+          className={`${isMobile ? 'w-full border-t overflow-hidden' : 'w-80 border-r'} border-gray-700 flex flex-col`}
+          style={{
+            backgroundColor: '#16213e',
+            ...(isMobile ? { height: sidebarOpen ? '62%' : (activeTab === 'topics' ? 360 : 262), flex: 'none', transition: 'height .25s ease', borderRadius: '14px 14px 0 0', boxShadow: '0 -8px 24px rgba(0,0,0,.35)' } : {}),
+          }}
         >
           {/* Tab buttons */}
           <div className="flex border-b border-gray-700">
             {isMobile && (
               <button
-                onClick={() => setSidebarOpen(false)}
-                className="py-3 px-2 text-gray-400 hover:text-gray-200 transition-colors"
+                onClick={() => setSidebarOpen(prev => !prev)}
+                className="py-3 px-3 text-gray-400 hover:text-gray-200 transition-colors"
+                style={{ background: 'none', border: 0 }}
+                aria-label={sidebarOpen ? 'Collapse panel' : 'Expand panel'}
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={16} style={{ transform: sidebarOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }} />
               </button>
             )}
             <button

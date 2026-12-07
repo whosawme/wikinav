@@ -136,6 +136,8 @@ export const stats = (trail) => {
     maxDepth,
     branches: leaves,
     starred: nodes.filter(n => n.starred).length,
+    // forks = pages where you branched off in more than one direction
+    forks: nodes.filter(n => n.children.filter(c => trail.nodes[c]).length > 1).length,
   };
 };
 
@@ -403,14 +405,17 @@ export const compact = (trail) => {
   const pos = new Map(order.map((id, i) => [id, i]));
   const rows = order.map(id => {
     const n = trail.nodes[id];
-    return [n.title, n.parentId ? pos.get(n.parentId) : -1, n.status === 'open' ? 1 : 0, n.via?.text || '', n.starred ? 1 : 0];
+    const row = [n.title, n.parentId ? pos.get(n.parentId) : -1, n.status === 'open' ? 1 : 0, (n.via?.text || '').slice(0, 40), n.starred ? 1 : 0];
+    while (row.length > 2 && !row[row.length - 1]) row.pop(); // trim empty trailing fields
+    return row;
   });
-  return [trail.name, rows, pos.get(trail.activeId) ?? 0];
+  // Auto-named trails send no name: the receiver derives it from the first page
+  return [trail.named ? trail.name : '', rows, pos.get(trail.activeId) ?? 0];
 };
 
 export const expand = ([name, rows, active]) => {
   let t = emptyTrail(name);
-  if (name && name !== 'Shared trail' && name !== rows[0]?.[0]) t.named = true;
+  t.named = !!name && name !== 'Shared trail' && name !== rows[0]?.[0];
   const ids = rows.map(() => uid());
   rows.forEach(([title, parent, open, viaText, starred], i) => {
     const node = makeNode({
@@ -427,6 +432,30 @@ export const expand = ([name, rows, active]) => {
   t.hIndex = t.history.length - 1;
   t.log = activeId ? [{ id: activeId, kind: 'new', from: null, t: Date.now() }] : [];
   return t;
+};
+
+/**
+ * Short link: store the compact trail with the site's share function and get /t/<id>.
+ * Falls back to a self-contained ?z= link when the function isn't reachable (local dev, offline).
+ */
+export const shortShareUrl = async (trail, origin) => {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    const res = await fetch('/api/share', { method: 'POST', body: JSON.stringify(compact(trail)), headers: { 'content-type': 'application/json' }, signal: ctl.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const { id } = await res.json();
+      if (/^[a-z0-9]{6,16}$/.test(id)) return `${origin}/t/${id}`;
+    }
+  } catch { /* fall through */ }
+  return `${origin}/?${await encodeShare(trail)}`;
+};
+
+export const loadShortShare = async (id) => {
+  const res = await fetch(`/api/share/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new Error('not found');
+  return expand(await res.json());
 };
 
 export const encodeShare = async (trail) => {

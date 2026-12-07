@@ -8,6 +8,12 @@
   # CUDA binaries on install; that download 404s on Netlify. The browser build never uses them.
   ONNXRUNTIME_NODE_INSTALL_CUDA = "skip"
 
+# Short share links (/t/<id>) are served by the app; share-meta edge function adds the preview tags
+[[redirects]]
+  from = "/t/*"
+  to = "/index.html"
+  status = 200
+
 # The service worker must never be served stale, or users get stuck on old releases.
 [[headers]]
   for = "/sw.js"

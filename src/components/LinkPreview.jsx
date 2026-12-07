@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, GitBranchPlus, Locate } from 'lucide-react';
 import { fetchSummary } from '../lib/wiki';
 import { depthOf } from '../lib/trail';
@@ -29,7 +30,7 @@ export default function LinkPreview({ title, rect, hit, currentId, trail, onEnte
       : `Already in your trail at depth ${d}${parent ? `, first reached from “${parent}”` : ''} · ${hit.visits} visit${hit.visits === 1 ? '' : 's'}. Going there records a loop.`;
   }
 
-  return (
+  return createPortal(
     <div className="wn-preview" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave}>
       <div className="body">
         {s?.thumbnail && <img src={s.thumbnail} alt="" />}
@@ -45,6 +46,7 @@ export default function LinkPreview({ title, rect, hit, currentId, trail, onEnte
         {!hit && <button className="wn-btn branch" onClick={onStash} title="Shift‑click or middle‑click a link does the same"><GitBranchPlus size={13} /> Branch later</button>}
         {hit && hit.id !== currentId && <button className="wn-btn" onClick={() => onJump(hit.id)}><Locate size={13} /> Jump to it in trail</button>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

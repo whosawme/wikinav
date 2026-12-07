@@ -167,6 +167,7 @@ export default function Reader({
       target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
+    if (Date.now() - suppressClick.current < 700) { e.preventDefault(); return; }
     const title = a.dataset.wnTitle || titleFromHref(href);
     if (!title) {
       // Non-article Wikipedia pages (files, categories, the front page) open on Wikipedia
@@ -189,14 +190,48 @@ export default function Reader({
     onStash(title, viaFor(a));
   };
 
-  // Touch: long-press a link = branch later (there is no shift-click on phones)
-  const handleContext = (e) => {
-    if (!window.matchMedia('(hover: none)').matches) return;
+  // Touch: long-press a link = branch later (there is no shift-click on phones).
+  // iOS never fires contextmenu for links, so time the press ourselves.
+  const press = useRef(null);
+  const suppressClick = useRef(0);
+  const handleTouchStart = (e) => {
     const a = e.target.closest('a');
     const title = a && (a.dataset.wnTitle || titleFromHref(a.getAttribute('href')));
-    if (!title) return;
-    e.preventDefault();
-    onStash(title, viaFor(a));
+    if (!title || e.touches.length > 1) return;
+    const t0 = e.touches[0];
+    clearTimeout(press.current?.timer);
+    a.classList.add('wn-pressing');
+    press.current = {
+      a, x: t0.clientX, y: t0.clientY,
+      timer: setTimeout(() => {
+        a.classList.remove('wn-pressing');
+        suppressClick.current = Date.now();
+        if (navigator.vibrate) navigator.vibrate(12);
+        onStash(title, viaFor(a));
+        press.current = null;
+      }, 450),
+    };
+  };
+  const cancelPress = () => {
+    if (!press.current) return;
+    clearTimeout(press.current.timer);
+    press.current.a.classList.remove('wn-pressing');
+    press.current = null;
+  };
+  const handleTouchMove = (e) => {
+    const p = press.current;
+    if (!p) return;
+    const t = e.touches[0];
+    if (Math.abs(t.clientX - p.x) > 10 || Math.abs(t.clientY - p.y) > 10) cancelPress();
+  };
+  const handleTouchEnd = (e) => {
+    cancelPress();
+    // A long-press already saved the branch: swallow the tap that follows
+    if (Date.now() - suppressClick.current < 700) e.preventDefault();
+  };
+  const handleContext = (e) => {
+    if (!window.matchMedia('(hover: none)').matches) return;
+    if (e.target.closest('a')) e.preventDefault(); // Android: the timer above already handled it
   };
 
   const handleOver = (e) => {
@@ -361,6 +396,10 @@ export default function Reader({
             onClick={handleClick}
             onAuxClick={handleAux}
             onContextMenu={handleContext}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={cancelPress}
             onMouseDown={(e) => { if (e.button === 1 && e.target.closest('a')) e.preventDefault(); }}
             onMouseOver={handleOver}
             onMouseOut={handleOut}

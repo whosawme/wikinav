@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Shuffle, Compass, GitBranchPlus, Network, History, Route } from 'lucide-react';
 import { relTime } from './Reader';
 
@@ -19,10 +20,12 @@ export function Menu({ x, y, onClose, children, width = 240, up = false }) {
   const top = Math.min(y, window.innerHeight - 40);
   // `up`: y is the anchor's top edge and the menu grows upward from it
   const pos = up ? { bottom: window.innerHeight - y + 8, maxHeight: Math.max(160, y - 70) } : { top, maxHeight: `calc(100vh - ${top + 12}px)` };
-  return (
+  // Portal to <body> so no scroll container or stacking context can clip it (iOS Safari)
+  return createPortal(
     <div ref={ref} className="wn-menu" style={{ left, minWidth: width, width, overflowY: 'auto', ...pos }} onClick={(e) => { if (e.target.closest('button')) onClose(); }}>
       {children}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
