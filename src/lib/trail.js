@@ -14,7 +14,7 @@ import { titleKey, displayTitle } from './wiki';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
-export const emptyTrail = (name = 'Untitled trail') => ({
+export const emptyTrail = (name = 'New trail') => ({
   id: uid(),
   name,
   created: Date.now(),
@@ -198,18 +198,35 @@ const removeIds = (t, ids) => {
   };
 };
 
+/**
+ * Unless the person renamed it, a trail is named after the page it actually
+ * started from (its first root, by canonical title), never a placeholder.
+ */
+const autoName = (t) => {
+  if (t.named) return t;
+  const first = t.nodes[t.roots[0]];
+  const name = first ? first.title : 'New trail';
+  return t.name === name ? t : { ...t, name };
+};
+
 export function trailReducer(t, a) {
   const next = reduce(t, a);
-  return next === t ? t : { ...next, updated: Date.now() };
+  return next === t ? t : autoName({ ...next, updated: Date.now() });
 }
 
 function reduce(t, a) {
   switch (a.type) {
-    case 'LOAD':
-      return a.trail;
+    case 'LOAD': {
+      const lt = a.trail;
+      if (lt.named !== undefined) return lt;
+      // Trails saved before auto-naming: keep a name only if someone chose it
+      const first = lt.nodes[lt.roots[0]];
+      const chosen = lt.name && lt.name !== 'Untitled trail' && lt.name !== 'New trail' && (!first || lt.name !== first.title) && lt.name.toLowerCase() !== first?.aliases?.[0];
+      return { ...lt, named: !!chosen && lt.name !== 'Shared trail' && !/^wikipedia$/i.test(lt.name) };
+    }
 
     case 'RENAME':
-      return { ...t, name: a.name };
+      return { ...t, name: a.name, named: true };
 
     /** Navigate to a title from the active page (or as a new root). */
     case 'VISIT': {
@@ -227,7 +244,6 @@ function reduce(t, a) {
       const node = makeNode({ id: a.id || uid(), title: a.title, parentId: from, via: a.via, status: 'visited' });
       let n = attach(t, node);
       n = logIt(n, node.id, 'new', from);
-      if (!t.name || t.name === 'Untitled trail') n.name = node.title;
       return pushHistory({ ...n, activeId: node.id }, node.id);
     }
 
@@ -394,6 +410,7 @@ export const compact = (trail) => {
 
 export const expand = ([name, rows, active]) => {
   let t = emptyTrail(name);
+  if (name && name !== 'Shared trail' && name !== rows[0]?.[0]) t.named = true;
   const ids = rows.map(() => uid());
   rows.forEach(([title, parent, open, viaText, starred], i) => {
     const node = makeNode({

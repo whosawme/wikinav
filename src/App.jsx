@@ -19,7 +19,8 @@ import PWAInstallPrompt from './components/PWAInstallPrompt';
 
 const initTrail = () => {
   const id = currentTrailId();
-  return (id && loadTrail(id)) || emptyTrail();
+  const t = id && loadTrail(id);
+  return t ? trailReducer(emptyTrail(), { type: 'LOAD', trail: t }) : emptyTrail();
 };
 
 const useIsMobile = () => {

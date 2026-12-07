@@ -168,7 +168,11 @@ export default function Reader({
       return;
     }
     const title = a.dataset.wnTitle || titleFromHref(href);
-    if (!title) return; // external links open in a new tab
+    if (!title) {
+      // Non-article Wikipedia pages (files, categories, the front page) open on Wikipedia
+      if (href.startsWith('/wiki/') || href.startsWith('/w/')) { e.preventDefault(); window.open(`https://en.wikipedia.org${href}`, '_blank', 'noopener'); }
+      return; // external links open in a new tab
+    }
     e.preventDefault();
     clearTimeout(hoverTimer.current);
     setPreview(null);

@@ -53,6 +53,8 @@ export const titleFromHref = (href) => {
   if (!m) return null;
   const title = displayTitle(m[1]);
   // Skip namespaces (File:, Category:, Help:, Special:, Wikipedia:, Talk: ...)
+  // Wikipedia's front page is a portal, not a place in your trail
+  if (/^main page$/i.test(title)) return null;
   if (/^(file|image|category|help|special|wikipedia|talk|portal|template|user|draft|module|mediawiki|book|timedtext)( talk)?:/i.test(title)) return null;
   return title;
 };
