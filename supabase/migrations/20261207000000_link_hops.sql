@@ -24,6 +24,8 @@ create table if not exists public.link_heat (
 
 alter table public.link_hops enable row level security;
 alter table public.link_heat enable row level security;
+-- Belt and braces: no direct table access over the public Data API at all.
+revoke all on table public.link_hops, public.link_heat from anon, authenticated;
 
 -- Keys match the app's titleKey(): underscores to spaces, collapsed whitespace, lowercase.
 create or replace function public.wn_title_key(t text) returns text
