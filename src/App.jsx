@@ -453,10 +453,10 @@ export default function App() {
 
       {hasTrail && (
         <nav className="wn-tabbar">
-          <button className={mobileTab === 'read' ? 'is-on' : ''} onClick={() => setMobileTab('read')}><BookOpen size={19} />Read</button>
-          <button className={mobileTab === 'map' ? 'is-on' : ''} onClick={() => setMobileTab('map')}><MapIcon size={19} />Trail</button>
-          <button onClick={() => setPalette({ initial: '' })}><Search size={19} />Search</button>
-          <button onClick={(e) => openQueue(e)}><GitBranch size={19} />Open{st.open > 0 && <span className="badge">{st.open}</span>}</button>
+          <button className={mobileTab === 'read' ? 'is-on' : ''} onClick={() => setMobileTab('read')} aria-label="Read"><span className="ic"><BookOpen size={20} /></span><span className="lb">Read</span></button>
+          <button className={mobileTab === 'map' ? 'is-on' : ''} onClick={() => setMobileTab('map')} aria-label="Trail map"><span className="ic"><MapIcon size={20} /></span><span className="lb">Trail</span></button>
+          <button className={palette ? 'is-on' : ''} onClick={() => setPalette({ initial: '' })} aria-label="Search"><span className="ic"><Search size={20} /></span><span className="lb">Search</span></button>
+          <button className={menu?.type === 'queue' ? 'is-on' : ''} onClick={(e) => openQueue(e)} aria-label="Open branches"><span className="ic"><GitBranch size={20} />{st.open > 0 && <span className="badge">{st.open}</span>}</span><span className="lb">Open</span></button>
         </nav>
       )}
 
