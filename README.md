@@ -15,6 +15,9 @@ WikiNav turns Wikipedia wandering into a living, traceable tree. Every page you 
 - **Branch later**: shift‑click, middle‑click, ⌘/Ctrl‑click or long‑press a link to stash it as an *open branch* without leaving the page. Press `N` to take the nearest open branch.
 - **Links that know your trail**: inside the article, links are tinted and badged by their relation to your trail (branch taken, open branch, already visited, the page you came from). The strip on the right edge shows *where in the article* your branches leave from; click a tick to jump to the link.
 - **Hover previews** show the summary and exactly where a link sits in your trail before you click.
+- **Section bar**: once you scroll, a slim bar shows the current section and a contents menu that counts the branches you took, saved or already visited in each section.
+- **Open-branch queue**: click *open* in the status bar (or *Open* on mobile) to see every saved branch, nearest first, and take or dismiss them.
+- **Fast by default**: hovering a link prefetches the article, the next open branch is warmed in the background, and the summary shows instantly while the full article loads. Hovering a link that's already in your trail highlights it on the map.
 - **Loops, not duplicates**: reaching a known page again (including through a redirect) keeps the lineage intact and records a loop arc instead of a duplicate node.
 - **Map + outline**: a tidy tree with the current lineage highlighted, open branches dashed, recency fading, read‑progress bars and depth badges; or a compact outline view.
 - **Timeline replay**: scrub or play back how the trail grew, and jump to any moment.

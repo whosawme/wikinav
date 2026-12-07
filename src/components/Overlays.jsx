@@ -6,7 +6,7 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(
 export const MOD = isMac ? '⌘' : 'Ctrl';
 
 /** Popover menu that closes on outside click / Escape. */
-export function Menu({ x, y, onClose, children, width = 240 }) {
+export function Menu({ x, y, onClose, children, width = 240, up = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const down = (e) => { if (!ref.current?.contains(e.target)) onClose(); };
@@ -17,8 +17,10 @@ export function Menu({ x, y, onClose, children, width = 240 }) {
   }, [onClose]);
   const left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
   const top = Math.min(y, window.innerHeight - 40);
+  // `up`: y is the anchor's top edge and the menu grows upward from it
+  const pos = up ? { bottom: window.innerHeight - y + 8, maxHeight: Math.max(160, y - 70) } : { top, maxHeight: `calc(100vh - ${top + 12}px)` };
   return (
-    <div ref={ref} className="wn-menu" style={{ left, top, minWidth: width, maxHeight: `calc(100vh - ${top + 12}px)`, overflowY: 'auto' }} onClick={(e) => { if (e.target.closest('button')) onClose(); }}>
+    <div ref={ref} className="wn-menu" style={{ left, minWidth: width, width, overflowY: 'auto', ...pos }} onClick={(e) => { if (e.target.closest('button')) onClose(); }}>
       {children}
     </div>
   );
@@ -93,7 +95,7 @@ export function Landing({ onSearch, onSeed, onRandom, recents, onOpenTrail }) {
   return (
     <div className="wn-landing">
       <div className="wn-landing-inner">
-        <img src="/wikirabbit_transparent.svg" alt="" width="64" height="64" style={{ marginBottom: 12 }} />
+        <img className="wn-logo" src="/pwa-192x192.png" alt="" width="72" height="72" style={{ marginBottom: 12 }} />
         <h1>Go down the rabbit hole.<br />Never lose the thread.</h1>
         <p className="sub">
           WikiNav turns your Wikipedia wandering into a living map. Every click grows a branch, every detour stays traceable,

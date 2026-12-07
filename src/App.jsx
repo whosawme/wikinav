@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Search, Map as MapIcon, HelpCircle, Share2, ChevronDown, Plus, Trash2, Pencil, Link2,
-  FileText, Download, Upload, GitBranch, CornerLeftUp, Star, Scissors, Sprout, ExternalLink, BookOpen, Layers, Shuffle, Play, Maximize, ListTree,
+  FileText, Download, Upload, GitBranch, X, Lightbulb, CornerLeftUp, Star, Scissors, Sprout, ExternalLink, BookOpen, Layers, Shuffle, Play, Maximize, ListTree,
 } from 'lucide-react';
 import {
   trailReducer, emptyTrail, loadTrail, saveTrail, listTrails, deleteTrail, currentTrailId, titleIndex, lineage,
   stats, nextOpenBranch, siblingsOf, descendants, findByTitle, uid, encodeShare, decodeShare, toMarkdown,
 } from './lib/trail';
-import { fetchArticle, fetchSummary, randomTitle, wikiUrl } from './lib/wiki';
+import { fetchArticle, fetchSummary, randomTitle, wikiUrl, prefetchArticle, peekSummary } from './lib/wiki';
 import { loadPageData, parseSeeAlsoLinks } from './services/wikipediaApi';
 import Reader from './components/Reader';
 import MapPane from './components/MapPane';
@@ -59,6 +59,10 @@ export default function App() {
   const [recents, setRecents] = useState(listTrails);
   const [mobileTab, setMobileTab] = useState('read');
   const [renaming, setRenaming] = useState(false);
+  const [hoverId, setHoverId] = useState(null);
+  const [lead, setLead] = useState(null);
+  const actionHandled = useRef(false);
+  const [coach, setCoach] = useState(() => !localStorage.getItem('wikinav.coach.v1'));
   const isMobile = useIsMobile();
   const fileRef = useRef(null);
   const trailRef = useRef(trail);
@@ -99,21 +103,32 @@ export default function App() {
     const id = active.id;
     const ctl = new AbortController();
     setArticle((a) => ({ id, data: a.id === id ? a.data : null, error: null, loading: true }));
+    // Show the lead (often already cached from a hover preview) while the full article loads
+    setLead(peekSummary(active.title) ? { id, s: peekSummary(active.title) } : null);
+    fetchSummary(active.title).then((s) => {
+      if (ctl.signal.aborted) return;
+      setLead({ id, s });
+      if (s.thumbnail || s.description) dispatch({ type: 'PATCH', id, patch: { thumbnail: s.thumbnail, ...(s.description ? { description: s.description } : {}) } });
+    }).catch(() => {});
+    let warm = 0;
     fetchArticle(active.title, ctl.signal)
       .then((data) => {
         if (ctl.signal.aborted) return;
         setArticle({ id, data, error: null, loading: false });
         dispatch({ type: 'RESOLVE', id, title: data.title, description: data.description, isDisambiguation: data.isDisambiguation });
-        fetchSummary(data.title).then((s) => {
-          if (s.thumbnail || s.description) dispatch({ type: 'PATCH', id, patch: { thumbnail: s.thumbnail, ...(s.description ? { description: s.description } : {}) } });
-        }).catch(() => {});
+        // Warm the next open branch so "N" feels instant
+        warm = setTimeout(() => {
+          const t = trailRef.current;
+          const nxt = nextOpenBranch(t, t.activeId);
+          if (nxt && t.nodes[nxt]) prefetchArticle(t.nodes[nxt].title);
+        }, 1200);
       })
       .catch((e) => {
         if (e.name === 'AbortError') return;
         setArticle({ id, data: null, error: e.message, loading: false });
       });
     document.title = `${active.title} · WikiNav`;
-    return () => ctl.abort();
+    return () => { ctl.abort(); clearTimeout(warm); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trail.activeId, reloadKey]);
 
@@ -132,6 +147,7 @@ export default function App() {
   }, [hasTrail]);
 
   const closeToast = useCallback(() => setToast(null), []);
+  const dismissCoach = useCallback(() => { setCoach(false); localStorage.setItem('wikinav.coach.v1', '1'); }, []);
 
   // ---------- navigation verbs ----------
   const activate = useCallback((id) => {
@@ -287,6 +303,36 @@ export default function App() {
     window.addEventListener('pointerup', up);
   };
 
+  // ---------- open-branch queue (nearest first) ----------
+  const queue = useMemo(() => {
+    if (menu?.type !== 'queue') return [];
+    const here = trail.activeId ? lineage(trail, trail.activeId).map((x) => x.id) : [];
+    return Object.values(trail.nodes).filter((n) => n.status === 'open').map((n) => {
+      const path = lineage(trail, n.id).map((x) => x.id);
+      let common = 0;
+      while (common < path.length && common < here.length && path[common] === here[common]) common++;
+      const dist = here.length ? (here.length - common) + (path.length - common) : null;
+      return { n, parent: n.parentId ? trail.nodes[n.parentId] : null, dist: common ? dist : null, sort: common ? dist : 999 };
+    }).sort((a, b) => a.sort - b.sort || a.n.created - b.n.created);
+  }, [menu, trail]);
+
+  const openQueue = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setToast(null);
+    setMenu({ type: 'queue', x: r.left + r.width / 2 - 170, y: r.top });
+  };
+
+  useEffect(() => {
+    if (actionHandled.current) return;
+    actionHandled.current = true;
+    const a = new URLSearchParams(window.location.search).get('action');
+    if (!a) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (a === 'new') newTrail();
+    if (a === 'random') { newTrail(); setTimeout(surprise, 0); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ---------- palette actions ----------
   const actions = useMemo(() => [
     { label: 'Next open branch', kbd: 'N', icon: <GitBranch size={14} />, run: goNextOpen },
@@ -319,7 +365,7 @@ export default function App() {
     <div className="wn-app">
       <header className="wn-topbar">
         <button className="wn-brand" onClick={() => setMenu({ type: 'trails', x: 8, y: 48 })} title="Your trails">
-          <img src="/wikirabbit_transparent.svg" alt="" />
+          <img className="wn-logo" src="/favicon-64.png" alt="" />
           <span className="wn-hide-sm">WikiNav</span>
         </button>
         <button className="wn-iconbtn" disabled={trail.hIndex <= 0} onClick={() => dispatch({ type: 'BACK' })} title="Back (Alt ←)"><ArrowLeft size={17} /></button>
@@ -368,6 +414,7 @@ export default function App() {
                     setScrub={setScrub}
                     onClose={isMobile ? () => setMobileTab('read') : () => setMapOpen(false)}
                     isMobile={isMobile}
+                    hoverId={hoverId}
                   />
                 </aside>
                 <div className="wn-resizer" onPointerDown={startResize} />
@@ -388,13 +435,15 @@ export default function App() {
                   onPatch={(id, patch) => dispatch({ type: 'PATCH', id, patch })}
                   onRabbitHole={() => setRabbit(true)}
                   onRetry={() => setReloadKey((k) => k + 1)}
+                  summary={lead?.id === active.id ? lead.s : null}
+                  onHoverNode={setHoverId}
                 />
               )}
               <div className="wn-hud" role="status" aria-label="Trail compass">
                 <span className="stat" title="Pages read in this trail"><BookOpen size={12} /> <b>{st.pages}</b> pages</span>
                 <span className="stat hide-xs" title="How deep you are / deepest point">depth <b>{Math.max(0, depthNow - 1)}</b>/{st.maxDepth}</span>
                 {st.revisits > 0 && <span className="stat hide-xs" title="Times you looped back to a known page">loops <b>{st.revisits}</b></span>}
-                <span className="stat open" title="Open branches waiting"><GitBranch size={12} /> <b>{st.open}</b> open</span>
+                <button className="stat open" onClick={(e) => openQueue(e)} title="See your open branches"><GitBranch size={12} /> <b>{st.open}</b> open</button>
                 {active?.parentId && <button onClick={() => activate(active.parentId)} title="Up the lineage (U)"><CornerLeftUp size={13} /> <span className="wn-hide-sm">Up</span></button>}
                 {st.open > 0 && <button className="go-open" onClick={goNextOpen} title="Nearest open branch (N)">Next open <kbd>N</kbd></button>}
               </div>
@@ -408,7 +457,7 @@ export default function App() {
           <button className={mobileTab === 'read' ? 'is-on' : ''} onClick={() => setMobileTab('read')}><BookOpen size={19} />Read</button>
           <button className={mobileTab === 'map' ? 'is-on' : ''} onClick={() => setMobileTab('map')}><MapIcon size={19} />Trail</button>
           <button onClick={() => setPalette({ initial: '' })}><Search size={19} />Search</button>
-          <button onClick={goNextOpen}><GitBranch size={19} />Next open{st.open > 0 && <span className="badge">{st.open}</span>}</button>
+          <button onClick={(e) => openQueue(e)}><GitBranch size={19} />Open{st.open > 0 && <span className="badge">{st.open}</span>}</button>
         </nav>
       )}
 
@@ -434,6 +483,42 @@ export default function App() {
           <hr />
           <button className="danger" onClick={() => prune(nodeMenuNode.id)}><Scissors size={14} /> Prune {nodeMenuNode.children.length ? 'branch' : 'page'}</button>
         </Menu>
+      )}
+
+      {menu?.type === 'queue' && (
+        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={340} up>
+          <div className="wn-queue-head">
+            <span style={{ whiteSpace: 'nowrap' }}>Open branches ({queue.length})</span>
+            {queue.length > 0 && <button className="wn-btn primary" onClick={goNextOpen}>Take nearest <kbd>N</kbd></button>}
+          </div>
+          {queue.length === 0 && <div className="wn-queue-empty">Nothing waiting. Shift‑click (or long‑press) a link to save it here without leaving the page.</div>}
+          {queue.map(({ n, parent, dist }) => (
+            <div key={n.id} className="wn-qrow">
+              <button className="main" onClick={() => activate(n.id)}>
+                <span className="t">{n.title}</span>
+                <span className="s">{parent ? `from ${parent.title}` : 'root'}{n.via?.text ? ` · “${n.via.text}”` : ''}{dist != null ? ` · ${dist} step${dist === 1 ? '' : 's'} away` : ''}</span>
+              </button>
+              <button className="x" title="Dismiss this branch" onClick={(e) => { e.stopPropagation(); prune(n.id); }}><X size={14} /></button>
+            </div>
+          ))}
+        </Menu>
+      )}
+
+      {coach && hasTrail && active && !palette && (
+        <div className="wn-coach" role="note">
+          <Lightbulb size={16} color="var(--open)" style={{ flex: 'none', marginTop: 1 }} />
+          <div>
+            <b>Three moves to know</b>
+            <ul>
+              <li><b>Click</b> a link to go deeper. The path shows above the article.</li>
+              <li><b>{isMobile ? 'Long‑press' : 'Shift‑click'}</b> a link to save it as an open branch for later.</li>
+              {isMobile
+                ? <li>Tap <b>Open</b> below to take a saved branch, <b>Trail</b> to see the whole tree.</li>
+                : <li>Press <kbd>N</kbd> for the next open branch, <kbd>U</kbd> to go back up, <kbd>?</kbd> for more.</li>}
+            </ul>
+          </div>
+          <button onClick={dismissCoach} title="Got it"><X size={14} /></button>
+        </div>
       )}
 
       {menu?.type === 'share' && (

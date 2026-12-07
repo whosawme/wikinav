@@ -12,7 +12,7 @@ const PWAInstallPrompt = () => {
       <div className="flex items-start space-x-3">
         <div className="flex-shrink-0">
           <img 
-            src="/wikirabbit_transparent.svg" 
+            src="/pwa-192x192.png" 
             alt="WikiNav" 
             className="w-10 h-10"
           />

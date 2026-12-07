@@ -67,12 +67,41 @@ const json = async (url, signal) => {
  * Fetch an article. Follows redirects and reports the canonical title.
  * @returns {Promise<{title, html, isDisambiguation, redirectedFrom, description}>}
  */
-export const fetchArticle = async (title, signal) => {
+const inflight = new Map();
+
+/** Peek at already-fetched data without a request. */
+export const peekArticle = (title) => articleCache.get(titleKey(title));
+export const peekSummary = (title) => summaryCache.get(titleKey(title));
+
+/** Warm the cache in the background (hover previews, next open branch). */
+export const prefetchArticle = (title) => {
+  if (articleCache.get(titleKey(title))) return;
+  fetchArticle(title).catch(() => {});
+};
+
+export const fetchArticle = (title, signal) => {
   const key = titleKey(title);
   const hit = articleCache.get(key);
-  if (hit) return hit;
+  if (hit) return Promise.resolve(hit);
+  // Share one network request between concurrent callers (prefetch + navigation)
+  if (!inflight.has(key)) {
+    const p = loadArticle(title).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  const p = inflight.get(key);
+  if (!signal) return p;
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new DOMException('Aborted', 'AbortError'));
+    if (signal.aborted) return abort();
+    signal.addEventListener('abort', abort, { once: true });
+    p.then(resolve, reject);
+  });
+};
+
+const loadArticle = async (title) => {
+  const key = titleKey(title);
   const url = `${API}?action=parse&format=json&formatversion=2&origin=*&redirects=1&prop=text|displaytitle|properties&disableeditsection=1&page=${encodeURIComponent(displayTitle(title))}`;
-  const data = await json(url, signal);
+  const data = await json(url);
   if (data.error) throw new Error(data.error.info || 'Article not found');
   const p = data.parse;
   const props = p.properties || {};

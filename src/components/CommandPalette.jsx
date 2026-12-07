@@ -47,14 +47,17 @@ export default function CommandPalette({ trail, actions, onClose, onOpenTitle, o
       if (url) out.push({ sec: 'Open URL', kind: 'wiki', title: url, sub: query });
 
       const mine = Object.values(trail.nodes)
-        .map((n) => ({ n, score: fuzzy(query, n.title) }))
+        .map((n) => {
+          const inNote = query.length > 2 && n.note && n.note.toLowerCase().includes(query.toLowerCase());
+          return { n, inNote, score: Math.max(fuzzy(query, n.title), inNote ? 5 : 0) };
+        })
         .filter((x) => x.score > 0)
         .sort((a, b) => b.score - a.score || (b.n.lastVisit || 0) - (a.n.lastVisit || 0))
         .slice(0, query ? 6 : 8);
-      mine.forEach(({ n }) => out.push({
+      mine.forEach(({ n, inNote }) => out.push({
         sec: query ? 'In your trail' : 'Recent in your trail',
         kind: 'trail', id: n.id, title: n.title, status: n.status,
-        sub: lineage(trail, n.id).slice(0, -1).slice(-3).map((x) => x.title).join(' › ') || 'root',
+        sub: inNote ? `note: “${n.note.slice(0, 80)}”` : (lineage(trail, n.id).slice(0, -1).slice(-3).map((x) => x.title).join(' › ') || 'root'),
       }));
       const known = new Set(Object.values(trail.nodes).map((n) => titleKey(n.title)));
       remote.filter((r) => !known.has(titleKey(r.title))).forEach((r) => out.push({ sec: 'Wikipedia', kind: 'wiki', title: r.title, sub: r.description }));

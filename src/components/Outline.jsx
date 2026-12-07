@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ChevronDown, Star } from 'lucide-react';
 
 /** Indented lineage outline — the dense, keyboard-friendly view of the same tree. */
-export default function Outline({ trail, spine, onActivate, onMenu, isFuture }) {
+export default function Outline({ trail, spine, onActivate, onMenu, isFuture, hoverId }) {
   const [collapsed, setCollapsed] = useState(() => new Set());
   const activeRef = useRef(null);
 
@@ -41,6 +41,7 @@ export default function Outline({ trail, spine, onActivate, onMenu, isFuture }) 
         if (active) cls.push('is-active');
         else if (spine.has(n.id)) cls.push('is-spine');
         if (n.status === 'open') cls.push('is-open');
+        if (n.id === hoverId) cls.push('is-hover');
         const hidden = collapsed.has(n.id) ? count(n) : 0;
         return (
           <div

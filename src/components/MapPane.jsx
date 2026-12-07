@@ -24,7 +24,7 @@ function useLayout(trail) {
   }, [trail.nodes, trail.roots]);
 }
 
-export default function MapPane({ trail, view, setView, onActivate, onMenu, scrub, setScrub, onClose, isMobile }) {
+export default function MapPane({ trail, view, setView, onActivate, onMenu, scrub, setScrub, onClose, isMobile, hoverId }) {
   const svgRef = useRef(null);
   const bodyRef = useRef(null);
   const zoomRef = useRef(null);
@@ -193,7 +193,7 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
 
       <div className="wn-mapbody" ref={bodyRef}>
         {view === 'outline' ? (
-          <Outline trail={trail} spine={spine} onActivate={onActivate} onMenu={onMenu} isFuture={isFuture} />
+          <Outline trail={trail} spine={spine} onActivate={onActivate} onMenu={onMenu} isFuture={isFuture} hoverId={hoverId} />
         ) : (
           <>
             <svg ref={svgRef} className="wn-mapsvg" onMouseLeave={() => setTip(null)}>
@@ -227,6 +227,7 @@ export default function MapPane({ trail, view, setView, onActivate, onMenu, scru
                   if (onSpine) cls.push('is-spine');
                   if (n.status === 'open') cls.push('is-open');
                   if (isFuture(n)) cls.push('is-future');
+                  if (n.id === hoverId) cls.push('is-hover');
                   const rec = recency.get(n.id);
                   const opacity = onSpine || active || n.status === 'open' || rec == null ? 1 : 0.62 + rec * 0.38;
                   const hasThumb = !!n.thumbnail && n.status !== 'open';

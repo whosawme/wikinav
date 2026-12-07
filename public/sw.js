@@ -3,13 +3,13 @@
  * - Hashed build assets: cache-first (their URLs change every release).
  * - Wikipedia API: stale-while-revalidate, so trails you've read work offline.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `wikinav-shell-${VERSION}`;
 const ASSETS = `wikinav-assets-${VERSION}`;
 const WIKI = `wikinav-wiki-${VERSION}`;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.json', '/wikirabbit_transparent.svg'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.json', '/favicon-64.png', '/pwa-192x192.png'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Star, ExternalLink, Rabbit, StickyNote, CornerDownRight, GitBranch, Repeat } from 'lucide-react';
-import { titleFromHref, titleKey, wikiUrl } from '../lib/wiki';
+import { Star, ExternalLink, Rabbit, StickyNote, CornerDownRight, GitBranch, Repeat, ChevronDown, ArrowUp } from 'lucide-react';
+import { titleFromHref, titleKey, wikiUrl, prefetchArticle } from '../lib/wiki';
 import LinkPreview from './LinkPreview';
 
 const relTime = (ts) => {
@@ -26,11 +26,15 @@ const sectionOf = (root, el) => {
 
 export default function Reader({
   trail, node, article, loading, error, index,
-  onNavigate, onStash, onActivate, onPatch, onRabbitHole, onRetry,
+  onNavigate, onStash, onActivate, onPatch, onRabbitHole, onRetry, summary, onHoverNode,
 }) {
   const scrollRef = useRef(null);
   const contentRef = useRef(null);
   const [ticks, setTicks] = useState([]);
+  const [sections, setSections] = useState([]);
+  const [secIdx, setSecIdx] = useState(-1);
+  const [stuck, setStuck] = useState(false);
+  const [toc, setToc] = useState(false);
   const [view, setView] = useState({ top: 0, h: 1 });
   const [preview, setPreview] = useState(null);
   const [showNote, setShowNote] = useState(false);
@@ -78,9 +82,21 @@ export default function Reader({
     const sc = scrollRef.current;
     const total = Math.max(sc.scrollHeight, 1);
     const base = sc.getBoundingClientRect().top - sc.scrollTop;
-    setTicks(out.filter(o => o.kind !== 'parent').map(o => ({
-      ...o, y: (o.el.getBoundingClientRect().top - base) / total,
-    })));
+    const tk = out.filter(o => o.kind !== 'parent').map(o => {
+      const top = o.el.getBoundingClientRect().top - base;
+      return { ...o, top, y: top / total };
+    });
+    setTicks(tk);
+    // Sections (h2/h3) with how many of your branches leave from each
+    const secs = Array.from(root.querySelectorAll('h2, h3'))
+      .filter(h => h.offsetParent !== null && h.textContent.trim())
+      .map(h => ({ el: h, text: h.textContent.trim(), level: h.tagName === 'H3' ? 3 : 2, top: h.getBoundingClientRect().top - base, child: 0, open: 0, visited: 0 }));
+    tk.forEach(t => {
+      let i = secs.length - 1;
+      while (i >= 0 && secs[i].top > t.top) i--;
+      if (i >= 0) secs[i][t.kind] += 1;
+    });
+    setSections(secs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, node?.id, node?.parentId]);
 
@@ -118,6 +134,10 @@ export default function Reader({
     if (!sc) return;
     setView({ top: sc.scrollTop / sc.scrollHeight, h: sc.clientHeight / sc.scrollHeight });
     setPreview(null);
+    setStuck(sc.scrollTop > 160);
+    let si = -1;
+    for (let i = 0; i < sections.length; i++) { if (sections[i].top <= sc.scrollTop + 90) si = i; else break; }
+    setSecIdx(si);
     clearTimeout(scrollSave.current);
     scrollSave.current = setTimeout(() => {
       if (!node) return;
@@ -182,14 +202,30 @@ export default function Reader({
     if (!title) return;
     clearTimeout(hideTimer.current);
     clearTimeout(hoverTimer.current);
+    const hit = index.get(titleKey(title));
+    if (hit && onHoverNode) onHoverNode(hit.id);
     hoverTimer.current = setTimeout(() => {
       setPreview({ title, rect: a.getBoundingClientRect(), via: viaFor(a) });
+      prefetchArticle(title); // likely next click: make it instant
     }, 380);
   };
   const handleOut = (e) => {
     if (!e.target.closest('a')) return;
+    if (onHoverNode) onHoverNode(null);
     clearTimeout(hoverTimer.current);
     hideTimer.current = setTimeout(() => setPreview(null), 220);
+  };
+
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') { setPreview(null); setToc(false); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  useEffect(() => { setToc(false); setSecIdx(-1); setStuck(false); }, [node?.id]);
+
+  const scrollToEl = (el) => {
+    const sc = scrollRef.current;
+    sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 56, behavior: 'smooth' });
   };
 
   const jumpToTick = (t) => {
@@ -210,6 +246,35 @@ export default function Reader({
     <>
       {loading && <div className="wn-loading" />}
       <div className="wn-reader-scroll" ref={scrollRef} onScroll={onScroll}>
+        <div className="wn-secbar-wrap">
+          <div className={`wn-secbar ${stuck ? 'is-on' : ''}`}>
+            <button className="ttl" onClick={() => scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' })} title="Back to top">
+              <ArrowUp size={13} /> {article?.title || node.title}
+            </button>
+            {sections.length > 0 && (
+              <button className="sec" onClick={() => setToc(v => !v)} title="Sections">
+                <span>{secIdx >= 0 ? sections[secIdx].text : 'Introduction'}</span> <ChevronDown size={13} />
+              </button>
+            )}
+            <span className="wn-spacer" />
+            <span className="pct">{Math.round(Math.min(1, view.top + view.h) * 100)}%</span>
+          </div>
+          {toc && (
+            <div className="wn-toc" onMouseLeave={() => setToc(false)}>
+              <button className={secIdx < 0 ? 'is-cur' : ''} onClick={() => { setToc(false); scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' }); }}>Introduction</button>
+              {sections.map((s, i) => (
+                <button key={i} className={`${s.level === 3 ? 'sub' : ''} ${i === secIdx ? 'is-cur' : ''}`} onClick={() => { setToc(false); scrollToEl(s.el); }}>
+                  <span className="t">{s.text}</span>
+                  <span className="dots">
+                    {s.child > 0 && <i className="k-child" title={`${s.child} branch${s.child > 1 ? 'es' : ''} taken here`}>{s.child}</i>}
+                    {s.open > 0 && <i className="k-open" title={`${s.open} open`}>{s.open}</i>}
+                    {s.visited > 0 && <i className="k-visited" title={`${s.visited} already visited`}>{s.visited}</i>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <article className="wn-article">
           <header className="wn-arthead">
             <div className="kicker">
@@ -276,7 +341,15 @@ export default function Reader({
             </div>
           )}
           {!html && loading && (
-            <div>{[90, 75, 95, 60, 85, 70].map((w, i) => <div key={i} className="wn-skel" style={{ width: `${w}%` }} />)}</div>
+            <div>
+              {summary?.extract && (
+                <div className="wn-lead">
+                  {summary.thumbnail && <img src={summary.thumbnail} alt="" />}
+                  <p>{summary.extract}</p>
+                </div>
+              )}
+              {[90, 75, 95, 60, 85, 70].map((w, i) => <div key={i} className="wn-skel" style={{ width: `${w}%` }} />)}
+            </div>
           )}
           <div
             ref={contentRef}
