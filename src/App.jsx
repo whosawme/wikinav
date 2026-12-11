@@ -15,6 +15,7 @@ import LineageRail from './components/LineageRail';
 import CommandPalette from './components/CommandPalette';
 import { Menu, Toast, HelpSheet, Landing, MOD } from './components/Overlays';
 import RabbitHoleShelf from './components/RabbitHoleShelf';
+import { recordVisit } from './lib/heat';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 
 const initTrail = () => {
@@ -85,6 +86,9 @@ export default function App() {
     const t = setTimeout(() => { saveTrail(trail); setRecents(listTrails()); }, 400);
     return () => clearTimeout(t);
   }, [trail]);
+
+  // Anonymous visit count (approximate location added server-side; see lib/heat.js)
+  useEffect(() => { recordVisit(); }, []);
 
   // ---------- shared links (?z= new, ?t= legacy) ----------
   useEffect(() => {

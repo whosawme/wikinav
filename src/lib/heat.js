@@ -28,6 +28,18 @@ const session = () => {
   } catch { return null; }
 };
 
+/** Once per tab: count the visit (the server adds an approximate location; no IP is kept). */
+export const recordVisit = async () => {
+  try {
+    if (sessionStorage.getItem('wikinav.visitSent')) return;
+    if (!(await heatEnabled())) return;
+    const s = session();
+    if (!s) return;
+    sessionStorage.setItem('wikinav.visitSent', '1');
+    fetch('/api/hops', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s, visit: true }) }).catch(() => {});
+  } catch { /* storage blocked: skip */ }
+};
+
 const recent = new Map(); // de-dupe double clicks / quick back-and-forth
 export const recordHop = async (from, to) => {
   if (!from || !to || titleKey(from) === titleKey(to)) return;

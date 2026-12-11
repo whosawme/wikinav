@@ -4,6 +4,18 @@
 import { getStore } from '@netlify/blobs';
 
 const ID = /^[a-z0-9]{6,16}$/;
+
+// Count new share links in Supabase (id, size, time only) when it is configured. Best effort.
+const SB_URL = process.env.SUPABASE_URL;
+const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const recordShare = (id, pages) => {
+  if (!SB_URL || !SB_KEY) return Promise.resolve();
+  return fetch(`${SB_URL.replace(/\/$/, '')}/rest/v1/rpc/record_share`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, ...(SB_KEY.startsWith('eyJ') ? { authorization: `Bearer ${SB_KEY}` } : {}), 'content-type': 'application/json' },
+    body: JSON.stringify({ p_id: id, p_pages: pages }),
+  }).catch(() => {});
+};
 const MAX_BYTES = 200_000;
 
 const idFor = async (text) => {
@@ -28,6 +40,7 @@ export default async (req) => {
     const text = JSON.stringify(data);
     const id = await idFor(text);
     await store.set(id, text);
+    await recordShare(id, data[1].length);
     return Response.json({ id });
   }
   if (req.method === 'GET') {
