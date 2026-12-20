@@ -16,18 +16,47 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     
     <!-- SEO & Social -->
-    <meta property="og:title" content="WikiNav - Wikipedia Navigation Tree" />
-    <meta property="og:description" content="Navigate Wikipedia pages in an interactive tree visualization. Because going down the rabbit hole isn't linear." />
-    <meta property="og:image" content="https://wikinav.com/wikirabbit_transparent.jpg">
-    <meta property="og:url" content="https://wikinav.com" />
-    <meta name="keywords" content="wikipedia, navigation tool, wikitool, nonlinear, wikinav, page plotting, graph, wikigraph, graph, network, pwa">
-    <meta name="description" content="Navigate Wikipedia pages in an interactive tree visualization. Explore knowledge connections visually." />
+    <meta name="description" content="WikiNav is a free, open-source Wikipedia reader that maps every click as a branching trail. See how you got here, save links for later, and replay your rabbit hole." />
+    <link rel="canonical" href="https://wikinav.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WikiNav" />
+    <meta property="og:title" content="WikiNav — trace and branch your Wikipedia rabbit holes" />
+    <meta property="og:description" content="Every click grows a branch. Save links for later, see the path that got you here, and replay the whole rabbit hole. Free and open source." />
+    <meta property="og:url" content="https://wikinav.com/" />
+    <meta property="og:image" content="https://wikinav.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="WikiNav: a Wikipedia trail drawn as a branching tree, with your path, links saved for later, and loops back to earlier pages." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="WikiNav — trace and branch your Wikipedia rabbit holes" />
+    <meta name="twitter:description" content="Every click grows a branch. Save links for later, see the path that got you here, and replay the whole rabbit hole." />
+    <meta name="twitter:image" content="https://wikinav.com/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "WikiNav",
+        "url": "https://wikinav.com/",
+        "description": "A Wikipedia reader that maps every click as a branching trail, so you can trace, branch and replay your rabbit holes.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any (web browser, installable PWA)",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "isAccessibleForFree": true,
+        "license": "https://github.com/whosawme/wikinav",
+        "codeRepository": "https://github.com/whosawme/wikinav",
+        "image": "https://wikinav.com/og-image.png"
+      }
+    </script>
 
-    
     <title>WikiNav — trace and branch your Wikipedia rabbit holes</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>WikiNav — trace and branch your Wikipedia rabbit holes</h1>
+      <p>WikiNav is a free, open-source Wikipedia reader that turns your wandering into a living map. Every page you open is attached to the page you came from, so you always know where you are, how you got here, and which links you saved for later. It shows your path as a lineage bar, draws the whole trail as a tree, records loops back to pages you already read, and lets you replay and share the trail.</p>
+      <p>WikiNav needs JavaScript. Source code: <a href="https://github.com/whosawme/wikinav">github.com/whosawme/wikinav</a>.</p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

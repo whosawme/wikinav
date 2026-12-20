@@ -35,7 +35,8 @@ export const rewrite = (html, { title, description }) => {
     .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${t}" />`)
     .replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${d}" />`)
     .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${d}" />`)
-    .replace('</head>', `<meta name="twitter:card" content="summary" /><meta name="twitter:title" content="${t}" /><meta name="twitter:description" content="${d}" /></head>`);
+    .replace(/<meta name="twitter:title"[^>]*>/, `<meta name="twitter:title" content="${t}" />`)
+    .replace(/<meta name="twitter:description"[^>]*>/, `<meta name="twitter:description" content="${d}" />`);
 };
 
 export default async (request, context) => {

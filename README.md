@@ -1,11 +1,10 @@
-# Wikinav
-<!-- ![WikiRabbit](src/assets/wikirabbit_transparent.jpg)
- -->
- <img src="public/wikirabbit_transparent.svg" width="200" height="200" alt="Image description">
- 
-Because going down the rabbit hole isnt linear.
-Tool for navigating Wikipedia and plotting your page visits.  
-Pull the repo locally or test it out at https://wikinav.com 
+# WikiNav
+
+**Wander Wikipedia without losing the thread.** WikiNav is a free, open-source Wikipedia reader that maps every click as a branching trail, so you can see how you got here, save links for later, and replay the whole rabbit hole.
+
+**Try it: [wikinav.com](https://wikinav.com)** · no account, nothing to install (it's also an installable PWA)
+
+<a href="https://wikinav.com"><img src="public/og-image.png" width="720" alt="WikiNav: a Wikipedia trail drawn as a branching tree, with your path, links saved for later, and loops back to earlier pages"></a>
 
 ## Overview
 
