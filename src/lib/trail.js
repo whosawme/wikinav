@@ -10,7 +10,7 @@
  *           the lineage stays put and a cross-link records the loop.
  *  history/hIndex = browser-style back/forward stack.
  */
-import { titleKey, displayTitle } from './wiki';
+import { titleKey, displayTitle } from './wiki.js';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -189,6 +189,9 @@ const removeIds = (t, ids) => {
     nodes[id] = n.children.some(c => gone.has(c)) ? { ...n, children: n.children.filter(c => !gone.has(c)) } : n;
   }
   const history = t.history.filter(h => !gone.has(h));
+  // Count surviving entries through the old cursor, not the new stack length.
+  // Repeated visits to the same page must retain their exact occurrence.
+  const hIndex = t.history.slice(0, t.hIndex + 1).filter(h => !gone.has(h)).length - 1;
   return {
     ...t,
     nodes,
@@ -196,7 +199,7 @@ const removeIds = (t, ids) => {
     links: t.links.filter(l => !gone.has(l.from) && !gone.has(l.to)),
     log: t.log.filter(l => !gone.has(l.id)),
     history,
-    hIndex: Math.min(t.hIndex, history.length - 1),
+    hIndex,
   };
 };
 
@@ -370,8 +373,19 @@ export const loadTrail = (id) => {
 };
 
 export const saveTrail = (trail) => {
-  if (!trail || Object.keys(trail.nodes).length === 0) return;
+  if (!trail) return;
   try {
+    if (Object.keys(trail.nodes).length === 0) {
+      // A blank trail is not listed in recents. Remove only its own old saved
+      // snapshot (e.g. after pruning the final root), and remember the reset.
+      localStorage.removeItem(TRAIL_KEY(trail.id));
+      const idx = listTrails();
+      if (idx.some(x => x.id === trail.id)) {
+        localStorage.setItem(INDEX_KEY, JSON.stringify(idx.filter(x => x.id !== trail.id)));
+      }
+      localStorage.removeItem(CURRENT_KEY);
+      return;
+    }
     localStorage.setItem(TRAIL_KEY(trail.id), JSON.stringify(trail));
     const s = stats(trail);
     const idx = listTrails().filter(x => x.id !== trail.id);
@@ -386,6 +400,7 @@ export const saveTrail = (trail) => {
 export const deleteTrail = (id) => {
   localStorage.removeItem(TRAIL_KEY(id));
   localStorage.setItem(INDEX_KEY, JSON.stringify(listTrails().filter(x => x.id !== id)));
+  if (currentTrailId() === id) localStorage.removeItem(CURRENT_KEY);
 };
 
 export const currentTrailId = () => localStorage.getItem(CURRENT_KEY);

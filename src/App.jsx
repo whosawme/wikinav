@@ -86,6 +86,12 @@ export default function App() {
     const t = setTimeout(() => { saveTrail(trail); setRecents(listTrails()); }, 400);
     return () => clearTimeout(t);
   }, [trail]);
+  // Flush pending debounced edits on reload or navigation away.
+  useEffect(() => {
+    const flushTrail = () => saveTrail(trailRef.current);
+    window.addEventListener('pagehide', flushTrail);
+    return () => window.removeEventListener('pagehide', flushTrail);
+  }, []);
 
   // Anonymous visit count (approximate location added server-side; see lib/heat.js)
   useEffect(() => { recordVisit(); }, []);
@@ -194,7 +200,9 @@ export default function App() {
 
   const newTrail = useCallback(() => {
     saveTrail(trailRef.current);
-    dispatch({ type: 'LOAD', trail: emptyTrail() });
+    const next = emptyTrail();
+    saveTrail(next);
+    dispatch({ type: 'LOAD', trail: next });
     setArticle({ id: null, data: null, error: null, loading: false });
     setScrub(null);
     setRecents(listTrails());
